@@ -1,54 +1,59 @@
-# Production overrides — use with:
-# docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-version: '3.9'
-
 services:
-  api:
-    volumes: []  # No volume mounts in production
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
-    environment:
-      ENVIRONMENT: production
-    deploy:
-      resources:
-        limits:
-          cpus: '2.0'
-          memory: 2G
-    restart: unless-stopped
-
-  worker:
-    volumes: []
-    command: celery -A app.workers.celery_app worker --concurrency=8 --loglevel=warning
-    deploy:
-      resources:
-        limits:
-          cpus: '4.0'
-          memory: 4G
-    restart: unless-stopped
-
-  frontend:
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 1G
-
   postgres:
+    ports: []
     restart: unless-stopped
     deploy:
       resources:
         limits:
-          cpus: '2.0'
+          cpus: "2.0"
           memory: 2G
 
   redis:
+    ports: []
     restart: unless-stopped
 
   minio:
+    ports: []
     restart: unless-stopped
 
   chromadb:
+    ports: []
     restart: unless-stopped
 
   mlflow:
+    ports: []
     restart: unless-stopped
+
+  api:
+    volumes: []
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-4}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  worker:
+    volumes: []
+    command: celery -A app.workers.celery_app worker --concurrency=${WORKER_CONCURRENCY:-8} --loglevel=${WORKER_LOGLEVEL:-warning}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 4G
+
+  frontend:
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G

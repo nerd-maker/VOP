@@ -31,8 +31,14 @@ class Settings(BaseSettings):
 
     # ---- Environment ----
     ENVIRONMENT: str = "development"  # development / staging / production
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,https://yourdomain.com"
     REGCHECK_API_URL: str | None = None
     REGCHECK_API_KEY: str | None = None
     PLATFORM_VERSION: str = "VirtualPharma-India v0.5"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Return a normalized list of CORS origins from a comma-separated env var."""
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 settings = Settings()

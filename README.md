@@ -73,10 +73,17 @@ docker-compose.prod.yml
 | `DATABASE_URL` | `postgresql+asyncpg://pharma:pharma123@postgres:5432/virtualpharma` | Backend PostgreSQL |
 | `REDIS_URL` | `redis://redis:6379/0` | Celery broker |
 | `MINIO_ENDPOINT` | `minio:9000` | Object storage |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,https://yourdomain.com` | Allowed frontend origins |
 | `REGCHECK_API_URL` | `https://regcheck-india.vercel.app/api` | RegCheck-India bridge |
 | `REGCHECK_API_KEY` | empty | Bridge authentication |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Frontend API base |
 | `NEXT_PUBLIC_REGCHECK_ENABLED` | `true` | Enables RegCheck push button |
+
+## Managed Deployment
+
+- [render.yaml](C:\Users\Utkarsh\Desktop\VOP\render.yaml) provisions the Render backend stack for the API, Celery worker, Postgres, Redis, and a private MinIO service.
+- [VERCEL.md](C:\Users\Utkarsh\Desktop\VOP\deploy\VERCEL.md) is the frontend deployment checklist for Vercel.
+- [virtualpharma.conf](C:\Users\Utkarsh\Desktop\VOP\deploy\nginx\virtualpharma.conf) remains the VPS/Nginx option if you later move off managed hosting.
 
 ## Phase 5 Regulatory Layer
 

@@ -1,71 +1,68 @@
 services:
-  # ── PostgreSQL 15 ──
   postgres:
     image: postgres:15
     environment:
-      POSTGRES_USER: pharma
-      POSTGRES_PASSWORD: pharma123
-      POSTGRES_DB: virtualpharma
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - '5433:5432'
+      - "${POSTGRES_BIND_HOST:-127.0.0.1}:${POSTGRES_PORT:-5433}:5432"
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U pharma -d virtualpharma']
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
 
-  # ── Redis 7 ──
   redis:
     image: redis:7-alpine
     ports:
-      - '6379:6379'
+      - "${REDIS_BIND_HOST:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
 
-  # ── MinIO Object Store ──
   minio:
     image: minio/minio
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - "${MINIO_BIND_HOST:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_BIND_HOST:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ':9001'
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
 
-  # ── ChromaDB Vector Store ──
   chromadb:
     image: chromadb/chroma:latest
     ports:
-      - '8001:8000'
+      - "${CHROMA_BIND_HOST:-127.0.0.1}:${CHROMA_PORT_EXTERNAL:-8001}:8000"
     volumes:
       - chroma_data:/chroma/chroma
 
-  # ── FastAPI Backend ──
   api:
     build: ./backend
     ports:
-      - '8000:8000'
+      - "${API_BIND_HOST:-127.0.0.1}:${API_PORT:-8000}:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://pharma:pharma123@postgres:5432/virtualpharma
-      REDIS_URL: redis://redis:6379/0
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
-      CHROMA_HOST: chromadb
-      CHROMA_PORT: 8000
-      ENVIRONMENT: development
-      SECRET_KEY: change-in-production
-      REGCHECK_API_URL: https://regcheck-india.vercel.app/api
-      REGCHECK_API_KEY: your-regcheck-api-key-here
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      CHROMA_HOST: ${CHROMA_HOST}
+      CHROMA_PORT: ${CHROMA_PORT}
+      ENVIRONMENT: ${ENVIRONMENT}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      SECRET_KEY: ${SECRET_KEY}
+      REGCHECK_API_URL: ${REGCHECK_API_URL}
+      REGCHECK_API_KEY: ${REGCHECK_API_KEY}
+      PLATFORM_VERSION: ${PLATFORM_VERSION}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,23 +72,23 @@ services:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     healthcheck:
-      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://localhost:8000/health")']
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # ── Celery Worker ──
   worker:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+asyncpg://pharma:pharma123@postgres:5432/virtualpharma
-      REDIS_URL: redis://redis:6379/0
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
-      SECRET_KEY: change-in-production
-      REGCHECK_API_URL: https://regcheck-india.vercel.app/api
-      REGCHECK_API_KEY: your-regcheck-api-key-here
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      SECRET_KEY: ${SECRET_KEY}
+      REGCHECK_API_URL: ${REGCHECK_API_URL}
+      REGCHECK_API_KEY: ${REGCHECK_API_KEY}
+      PLATFORM_VERSION: ${PLATFORM_VERSION}
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,25 +96,23 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    command: celery -A app.workers.celery_app worker --concurrency=4 --loglevel=info
+    command: celery -A app.workers.celery_app worker --concurrency=${WORKER_CONCURRENCY:-4} --loglevel=${WORKER_LOGLEVEL:-info}
 
-  # ── Next.js Frontend ──
   frontend:
     build: ./frontend
     ports:
-      - '3000:3000'
+      - "${FRONTEND_BIND_HOST:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
-      NEXT_PUBLIC_REGCHECK_ENABLED: 'true'
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_REGCHECK_ENABLED: ${NEXT_PUBLIC_REGCHECK_ENABLED}
     depends_on:
       api:
         condition: service_healthy
 
-  # ── MLflow Tracking ──
   mlflow:
     image: ghcr.io/mlflow/mlflow:latest
     ports:
-      - '5000:5000'
+      - "${MLFLOW_BIND_HOST:-127.0.0.1}:${MLFLOW_PORT:-5000}:5000"
     command: mlflow server --host 0.0.0.0
 
 volumes:
